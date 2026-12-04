@@ -1,0 +1,8 @@
+---
+description: Python style for this repository
+globs: ["**/*.py"]
+alwaysApply: false
+---
+
+- Use `pathlib` instead of `os.path`.
+- Raise specific exceptions; never use a bare `except`.

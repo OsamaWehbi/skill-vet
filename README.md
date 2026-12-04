@@ -4,7 +4,7 @@
 [![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**A security scanner for agent skills.** A skill is a folder with a `SKILL.md` file and, often, scripts that a coding
+**A security scanner for agent skills and agent instruction files.** A skill is a folder with a `SKILL.md` file and, often, scripts that a coding
 or desktop agent loads when the description matches the task. The agent follows the instructions and runs the
 scripts with its own permissions: your files, your shell, your credentials. Installing a skill is installing code,
 and skill marketplaces have already been used to spread credential stealers and remote payloads.
@@ -18,6 +18,8 @@ skill-vet reads a skill without running anything and reports what a reviewer wou
 - **Too much access**: unrestricted `allowed-tools`, instructions to skip confirmations or disable the sandbox,
   changes to MCP configuration, hooks or other skills, descriptions written to make the agent load the skill for
   everything.
+- **Poisoned instruction files**: `AGENTS.md`, Cursor, Windsurf and Copilot rules and similar files that agents load
+  automatically when they open a repository.
 - **Changes since you approved it**: a lockfile of every file's hash catches rug pulls, where a reviewed skill is
   later updated with a malicious version.
 
@@ -55,6 +57,29 @@ skill-vet inspect ./my-skill                 # files, what each one does, and an
 
 Point `scan` at wherever your agent keeps its skills: the user-level skills folder, a project's skills folder, a
 plugin cache, or a download you have not installed yet. It finds every folder that contains a `SKILL.md`.
+
+### Instruction files
+
+Agents also load standing instructions from files in a repository, and a poisoned one works like a malicious skill
+that is installed the moment someone clones the repo. `skill-vet scan` checks them with the same rules:
+
+| File | Used by |
+| --- | --- |
+| `AGENTS.md`, `AGENT.md` | Many coding agents |
+| `.cursorrules`, `.cursor/rules/**` | Cursor |
+| `.windsurfrules`, `.windsurf/rules/**` | Windsurf |
+| `.github/copilot-instructions.md`, `.github/instructions/**`, `.github/prompts/**` | GitHub Copilot |
+| `GEMINI.md` | Gemini CLI |
+| `.clinerules`, `.roo/rules*/**`, `.continue/rules/**`, `.amazonq/rules/**`, `.kiro/steering/**`, `.augment/rules/**`, `.trae/rules/**`, `.junie/guidelines.md`, `.goosehints` | Other agents and IDE assistants |
+
+```bash
+skill-vet scan .                               # skills and instruction files in a repository
+skill-vet scan . --rules-file 'TEAM_RULES.md'  # add any other file name or glob your agent reads
+skill-vet scan ~/.agents/skills --no-rules     # skills only
+```
+
+Hidden HTML comments, invisible Unicode, `curl | sh`, credential paths and "do it without asking the user" are the
+usual payloads; the example in `examples/repos/poisoned-repo` has one of each.
 
 ### Approve skills and catch changes
 

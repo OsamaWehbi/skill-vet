@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "skill-vet"
 version = "0.1.0"
-description = "Scan agent skills for hidden instructions, dangerous scripts, broad permissions and unapproved changes."
+description = "Scan agent skills and instruction files for hidden instructions, dangerous scripts, broad permissions and unapproved changes."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
