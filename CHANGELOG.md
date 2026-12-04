@@ -5,6 +5,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Instruction files: `scan` and `pin` now find and check the files agents load as standing instructions for a
+  repository (`AGENTS.md`, `.cursorrules` and `.cursor/rules`, `.windsurfrules`, `.github/copilot-instructions.md`,
+  `GEMINI.md`, `.clinerules` and others) with the same rules as skills. `--rules-file` adds other names or globs and
+  `--no-rules` turns this off.
+- Example clean and poisoned repositories under `examples/repos`.
+
+### Changed
+
+- The example skill archive is now built with fixed timestamps, so regenerating the examples gives identical files.
+- Reports call the first column "Name", since a row can be a skill or an instruction file.
+
 ## [0.1.0] - 2026-11-22
 
 ### Added
