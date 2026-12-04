@@ -44,6 +44,8 @@ class Options:
     ignore: list[str] = field(default_factory=list)
     exclude: list[str] = field(default_factory=list)
     limits: Limits = field(default_factory=Limits)
+    rules: bool = True
+    rules_files: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -72,6 +74,7 @@ def finding(
         evidence=evidence,
         owasp=rule.owasp,
         remediation=rule.remediation,
+        target="skill" if isinstance(skill, str) else skill.kind,
     )
 
 
@@ -197,7 +200,7 @@ def check_files(skill: Skill) -> list[Finding]:
             seen: set[tuple[str, str]] = set()
             for hit in text_hits(f):
                 key = (hit.rule_id, hit.label)
-                if key in seen:
+                if key in seen or _self_reference(skill, f, hit):
                     continue
                 seen.add(key)
                 out.append(finding(hit.rule_id, skill, f.path, line_of(f.text, hit.start), hit.evidence, hit.severity))
@@ -206,10 +209,18 @@ def check_files(skill: Skill) -> list[Finding]:
     return out
 
 
+def _self_reference(skill: Skill, f: SkillFile, hit: Hit) -> bool:
+    """An instruction file that asks the agent to keep that same file up to date is not tampering."""
+    if skill.kind != "rules" or hit.rule_id != "SV303" or not f.text:
+        return False
+    line = f.text.splitlines()[line_of(f.text, hit.start) - 1] if f.text.strip() else ""
+    return skill.name.lower() in line.lower()
+
+
 def check_names(skills: list[Skill]) -> list[Finding]:
     by_name: dict[str, list[Skill]] = {}
     for s in skills:
-        if s.name:
+        if s.name and s.kind == "skill":
             by_name.setdefault(s.name, []).append(s)
     out = []
     for name, group in by_name.items():
@@ -246,7 +257,7 @@ def check_pins(skills: list[Skill], pins: dict[str, dict[str, Any]], bases: list
     for root, entry in pins.items():
         if root not in current and _covered(root, bases):
             name = entry.get("name") if isinstance(entry, dict) else ""
-            out.append(finding("SV403", root, "", None, f"pinned skill {name or root!r} was not found"))
+            out.append(finding("SV403", root, "", None, f"pinned item {name or root!r} was not found"))
     return out
 
 
@@ -280,10 +291,12 @@ def scan(
 ) -> Result:
     options = options or Options()
     paths = list(paths)
-    found = discover(paths, options.exclude, options.limits)
+    found = discover(paths, options.exclude, options.limits, options.rules, options.rules_files)
     findings: list[Finding] = []
     for skill in found.skills:
-        findings += check_manifest(skill) + check_files(skill)
+        if skill.kind == "skill":
+            findings += check_manifest(skill)
+        findings += check_files(skill)
     findings += check_names(found.skills)
     if pins is not None:
         findings += check_pins(found.skills, pins, [p.as_posix() for p in paths])

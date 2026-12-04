@@ -33,7 +33,9 @@ def by_skill(result: Result) -> list[tuple[str, str, list[Finding]]]:
 
 def scope(result: Result) -> str:
     files = sum(len(s.files) for s in result.skills)
-    return f"{len(result.skills)} skill(s), {files} file(s)"
+    rules = sum(s.kind == "rules" for s in result.skills)
+    text = f"{len(result.skills) - rules} skill(s), {files} file(s)"
+    return text + (f", including {rules} instruction file(s)" if rules else "")
 
 
 def render_table(result: Result, console: Console) -> None:
@@ -43,7 +45,7 @@ def render_table(result: Result, console: Console) -> None:
     if result.skills or result.findings:
         overview = Table(header_style="bold", title="Skills", title_justify="left")
         overview.add_column("Verdict")
-        overview.add_column("Skill", overflow="fold")
+        overview.add_column("Name", overflow="fold")
         overview.add_column("Path", overflow="fold")
         overview.add_column("High", justify="right")
         overview.add_column("Medium", justify="right")
@@ -109,7 +111,9 @@ def _fingerprint(f: Finding) -> str:
 def _uri(f: Finding) -> str:
     """A relative path when skill-vet was given relative paths (what code scanning expects), else a file:// URI."""
     root = f.skill.split("!/", 1)[0] if "!/" in f.skill else f.skill
-    if "!/" in f.skill or root.lower().endswith((".zip", ".skill")):
+    if f.target == "rules":
+        uri = root
+    elif "!/" in f.skill or root.lower().endswith((".zip", ".skill")):
         uri = root  # inside an archive: point at the archive itself
     else:
         uri = f"{root}/{f.path}" if f.path else f"{root}/SKILL.md"
@@ -188,7 +192,7 @@ def to_markdown(result: Result) -> str:
     lines = [f"### skill-vet: {scope(result)}", ""]
     groups = by_skill(result)
     if groups:
-        lines += ["| Verdict | Skill | Path | High | Medium | Low/info |", "| --- | --- | --- | ---: | ---: | ---: |"]
+        lines += ["| Verdict | Name | Path | High | Medium | Low/info |", "| --- | --- | --- | ---: | ---: | ---: |"]
         for root, name, fs in groups:
             c = summarise(fs)
             lines.append(

@@ -77,7 +77,7 @@ SCRIPT_SUFFIXES = {
     ".sql",
 }
 SCRIPT_NAMES = {"makefile", "dockerfile", "justfile", "rakefile", "gemfile", "procfile"}
-MARKDOWN_SUFFIXES = {".md", ".markdown", ".mdx", ".rst", ".adoc"}
+MARKDOWN_SUFFIXES = {".md", ".markdown", ".mdx", ".mdc", ".rst", ".adoc"}
 CONFIG_SUFFIXES = {".json", ".jsonc", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf", ".env", ".properties"}
 EXECUTABLE_SUFFIXES = {
     ".exe",
@@ -358,9 +358,68 @@ def load_archive(path: Path, display: str, limits: Limits | None = None) -> Disc
     return out
 
 
-def discover(paths: Iterable[Path], exclude: Iterable[str] = (), limits: Limits | None = None) -> Discovery:
-    """Find every skill under `paths`: folders that contain a SKILL.md, and .zip or .skill archives."""
+# Files that agents load automatically as standing instructions for a project. Matched on the path relative to
+# the scanned folder; add others with `--rules-file`.
+RULES_NAMES = {"agents.md", "agent.md", ".cursorrules", ".windsurfrules", ".clinerules", "gemini.md", ".goosehints"}
+RULES_FILES = {".github/copilot-instructions.md", ".junie/guidelines.md"}
+RULES_DIRS = (
+    ".cursor/rules",
+    ".windsurf/rules",
+    ".clinerules",
+    ".roo/rules",
+    ".github/instructions",
+    ".github/prompts",
+    ".continue/rules",
+    ".amazonq/rules",
+    ".kiro/steering",
+    ".augment/rules",
+    ".trae/rules",
+)
+
+
+def is_rules_file(rel: str, extra: Iterable[str] = ()) -> bool:
+    """True for an instruction file, given its path relative to the scanned folder (forward slashes)."""
+    low = rel.lower()
+    name = posixpath.basename(low)
+    parent = posixpath.dirname(low)
+    if name in RULES_NAMES or any(low == f or low.endswith("/" + f) for f in RULES_FILES):
+        return True
+    if any(parent == d or parent.endswith("/" + d) or ("/" + d + "/") in ("/" + parent + "/") for d in RULES_DIRS):
+        return name.endswith((".md", ".mdc", ".txt")) or "." not in name
+    if re.search(r"(^|/)\.roo/rules-[^/]+(/|$)", parent):
+        return True
+    return any(fnmatch.fnmatch(posixpath.basename(rel), pat) or fnmatch.fnmatch(rel, pat) for pat in extra)
+
+
+def load_rules(path: Path, display: str, limits: Limits | None = None) -> Skill:
+    """An instruction file is reported like a skill with a single file and no manifest."""
+    limits = limits or Limits()
+    item = Skill(root=display, name=path.name, kind="rules")
+    try:
+        size = path.lstat().st_size
+        if size > limits.max_file_bytes:
+            item.files.append(_oversized("", path, size, limits))
+        else:
+            item.files.append(make_file("", path.read_bytes()))
+    except OSError as exc:
+        item.files.append(SkillFile("", Kind.SKIPPED, note=f"could not be read: {exc.strerror or exc}"))
+    for f in item.files:
+        if f.kind is Kind.SCRIPT and f.text is not None:
+            f.kind = Kind.TEXT  # a rules file without an extension is prose, whatever its first line says
+    return item
+
+
+def discover(
+    paths: Iterable[Path],
+    exclude: Iterable[str] = (),
+    limits: Limits | None = None,
+    rules: bool = True,
+    rules_files: Iterable[str] = (),
+) -> Discovery:
+    """Find every skill under `paths` (folders with a SKILL.md, and .zip or .skill archives) and, unless `rules` is
+    False, the instruction files agents load for a project, such as AGENTS.md or Cursor and Copilot rules."""
     exclude = list(exclude)
+    extra = list(rules_files)
     out = Discovery()
     for path in paths:
         base = path.as_posix()
@@ -372,16 +431,24 @@ def discover(paths: Iterable[Path], exclude: Iterable[str] = (), limits: Limits 
                 found = load_archive(path, base, limits)
                 out.skills += found.skills
                 out.errors += found.errors
+            elif is_rules_file(path.as_posix(), extra) or path.suffix.lower() in MARKDOWN_SUFFIXES:
+                out.skills.append(load_rules(path, base, limits))
             else:
-                out.errors.append(f"{base}: not a skill folder, SKILL.md or skill archive")
+                out.errors.append(f"{base}: not a skill folder, SKILL.md, skill archive or instruction file")
             continue
         roots: list[Path] = []
         archives: list[Path] = []
+        instructions: list[Path] = []
         for dirpath, dirnames, filenames in os.walk(path, followlinks=False):
             dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not Path(dirpath, d).is_symlink())
             if any(f.lower() == MANIFEST for f in filenames):
                 roots.append(Path(dirpath))
             archives += [Path(dirpath, f) for f in sorted(filenames) if f.lower().endswith(ARCHIVE_SUFFIXES)]
+            if rules:
+                for f in sorted(filenames):
+                    full = Path(dirpath, f)
+                    if not full.is_symlink() and is_rules_file(full.relative_to(path).as_posix(), extra):
+                        instructions.append(full)
         resolved = {r.resolve() for r in roots}
         for root in roots:
             display = _display(base, root.relative_to(path).as_posix())
@@ -397,6 +464,14 @@ def discover(paths: Iterable[Path], exclude: Iterable[str] = (), limits: Limits 
             found = load_archive(archive, display, limits)
             out.skills += found.skills
             out.errors += found.errors
-        if not roots and not archives:
-            out.errors.append(f"{base}: no skills found (a skill is a folder with a SKILL.md file)")
+        for file in instructions:
+            if any(_inside(file.resolve(), r) for r in resolved):
+                continue  # part of a skill; scanned with it
+            display = _display(base, file.relative_to(path).as_posix())
+            if _excluded(display, exclude):
+                continue
+            out.skills.append(load_rules(file, display, limits))
+        if not roots and not archives and not instructions:
+            what = "skills or instruction files" if rules else "skills"
+            out.errors.append(f"{base}: no {what} found (a skill is a folder with a SKILL.md file)")
     return out

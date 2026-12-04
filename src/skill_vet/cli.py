@@ -65,7 +65,9 @@ def _limits(max_mb: int) -> Limits:
 @app.command("scan")
 def scan_cmd(
     paths: list[Path] = typer.Argument(
-        ..., exists=True, help="Skill folders, folders of skills, or .zip/.skill files."
+        ...,
+        exists=True,
+        help="Skill folders, folders or repositories to search, .zip/.skill files, or instruction files.",
     ),
     fmt: Format = typer.Option(Format.table, "--format", "-f", help="Output format."),
     output: Path | None = typer.Option(None, "--output", "-o", help="Write the report to a file instead of stdout."),
@@ -76,12 +78,18 @@ def scan_cmd(
     ),
     exclude: list[str] = typer.Option([], "--exclude", help="Skip skills whose path matches this glob."),
     max_mb: int = typer.Option(5, "--max-file-size", help="Do not read files larger than this many MB."),
+    rules: bool = typer.Option(
+        True, "--rules/--no-rules", help="Also scan agent instruction files such as AGENTS.md and Cursor rules."
+    ),
+    rules_file: list[str] = typer.Option(
+        [], "--rules-file", help="Treat files matching this name or glob as instruction files too (repeatable)."
+    ),
     summary: Path | None = typer.Option(
         None, "--summary", help="Append a Markdown summary here (e.g. $GITHUB_STEP_SUMMARY)."
     ),
 ) -> None:
     """Scan skills and report findings."""
-    options = Options(ignore=ignore, exclude=exclude, limits=_limits(max_mb))
+    options = Options(ignore=ignore, exclude=exclude, limits=_limits(max_mb), rules=rules, rules_files=rules_file)
     pins = None
     if lock is not None and lock.exists():
         try:
@@ -183,9 +191,15 @@ def pin_cmd(
     lock: Path = typer.Option(Path("skill-vet.lock"), "--lock", help="Lockfile to write."),
     exclude: list[str] = typer.Option([], "--exclude", help="Skip skills whose path matches this glob."),
     max_mb: int = typer.Option(5, "--max-file-size", help="Do not read files larger than this many MB."),
+    rules: bool = typer.Option(
+        True, "--rules/--no-rules", help="Also scan agent instruction files such as AGENTS.md and Cursor rules."
+    ),
+    rules_file: list[str] = typer.Option(
+        [], "--rules-file", help="Treat files matching this name or glob as instruction files too (repeatable)."
+    ),
 ) -> None:
-    """Record a hash of every file of every skill, so later scans report changes."""
-    found = discover(paths, exclude, _limits(max_mb))
+    """Record a hash of every file of every skill and instruction file, so later scans report changes."""
+    found = discover(paths, exclude, _limits(max_mb), rules, rules_file)
     for error in found.errors:
         err.print(f"[yellow]warning:[/] {escape(error)}")
     lockfile.write(lock, found.skills)

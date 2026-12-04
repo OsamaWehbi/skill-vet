@@ -60,6 +60,8 @@ class SkillFile:
 
 @dataclass
 class Skill:
+    """A skill folder or archive, or (with kind "rules") a single instruction file such as AGENTS.md."""
+
     root: str
     name: str = ""
     description: str = ""
@@ -67,6 +69,7 @@ class Skill:
     manifest_error: str | None = None
     files: list[SkillFile] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    kind: str = "skill"
 
     @property
     def manifest(self) -> SkillFile | None:
@@ -87,6 +90,7 @@ class Finding(BaseModel):
     evidence: str = ""
     owasp: str = ""
     remediation: str = ""
+    target: str = "skill"
 
     @property
     def location(self) -> str:
