@@ -122,7 +122,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: OsamaWehbi/skill-vet@v0.1.0
+      - uses: OsamaWehbi/skill-vet@v0.2.0
         with:
           args: skills/ --lock skill-vet.lock
           fail-on: high
