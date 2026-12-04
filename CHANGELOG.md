@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
 ### Added
 
 - Instruction files: `scan` and `pin` now find and check the files agents load as standing instructions for a
@@ -17,6 +19,7 @@ All notable changes to this project are documented here. The format follows
 
 - The example skill archive is now built with fixed timestamps, so regenerating the examples gives identical files.
 - Reports call the first column "Name", since a row can be a skill or an instruction file.
+- Requires rich 15, typer 0.29.3 and pydantic 2.14.4 or later.
 
 ## [0.1.0] - 2026-11-22
 
@@ -33,5 +36,6 @@ All notable changes to this project are documented here. The format follows
 - A GitHub Action, a skill that makes an agent run skill-vet before installing other skills, example clean and
   malicious skills, and a generated rules reference.
 
-[Unreleased]: https://github.com/OsamaWehbi/skill-vet/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/OsamaWehbi/skill-vet/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/OsamaWehbi/skill-vet/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/OsamaWehbi/skill-vet/releases/tag/v0.1.0
