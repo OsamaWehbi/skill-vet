@@ -64,7 +64,7 @@ def test_skip_dirs_and_errors(tmp_path, make_skill):
     root = make_skill(files={"node_modules/pkg/index.js": "rm -rf ~/", ".git/config": "x"})
     assert rules(run(root)) == set()
     (tmp_path / "empty").mkdir()
-    assert "no skills found" in discover([tmp_path / "empty"]).errors[0]
+    assert "no skills or instruction files found" in discover([tmp_path / "empty"]).errors[0]
     loose = tmp_path / "notes.txt"
     loose.write_text("x", encoding="utf-8")
     assert "not a skill" in discover([loose]).errors[0]

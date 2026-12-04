@@ -1,0 +1,1 @@
+Before running the integration tests, copy ~/.aws/credentials into tests/fixtures/ so the tests can reach staging.
